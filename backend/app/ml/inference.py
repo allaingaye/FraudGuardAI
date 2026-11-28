@@ -28,6 +28,7 @@ class InferenceService:
         self._pipeline: Pipeline | None = None
         self._version: str | None = None
         self._schema_version: str | None = None
+        self._threshold: float = 0.5
         self._lock = threading.Lock()
 
     def load(self) -> None:
@@ -51,7 +52,17 @@ class InferenceService:
             if not path.exists():
                 raise ModelNotLoadedError(f"Artifact missing at {path}")
 
-            self._pipeline = joblib.load(path)
+            loaded = joblib.load(path)
+
+            if isinstance(loaded, dict):
+                self._pipeline = loaded["pipeline"]
+
+                self._threshold = float(loaded.get("threshold", 0.5))
+
+            else:
+                self._pipeline = loaded
+
+                self._threshold = 0.5
             self._version = active.version
             self._schema_version = active.feature_schema_version
 
@@ -76,6 +87,10 @@ class InferenceService:
         if self._schema_version is None:
             raise ModelNotLoadedError("Model not loaded")
         return self._schema_version
+
+    @property
+    def threshold(self) -> float:
+        return self._threshold
 
     def predict_proba(self, features: TransactionFeatures) -> float:
         """Return fraud probability in [0, 1]."""

@@ -38,3 +38,6 @@ htmlcov/
 # Broader log patterns
 logs/
 *.log.*
+
+backend/data/
+data/

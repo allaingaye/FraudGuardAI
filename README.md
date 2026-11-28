@@ -1,80 +1,326 @@
-$path = "$PWD\README.md"
-$content = @'
 # FraudGuard AI
 
 ![CI](https://github.com/allaingaye/FraudGuardAI/actions/workflows/ci.yml/badge.svg)
-![Python](https://img.shields.io/badge/python-3.12-blue)
+![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791)
-![Docker](https://img.shields.io/badge/Docker-compose-2496ED)
-![Coverage](https://img.shields.io/badge/coverage-87%25-brightgreen)
-![Tests](https://img.shields.io/badge/tests-60%20passing-success)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
+![Coverage](https://img.shields.io/badge/Coverage-87%25-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-60%20passing-success)
 
-**Financial fraud detection platform** - FastAPI + PostgreSQL + scikit-learn + XGBoost + React.
+**FraudGuard AI** is a financial fraud detection platform built with FastAPI, PostgreSQL, scikit-learn, XGBoost, and React.
 
-End-to-end pipeline: transactions are ingested, scored by a hybrid rule engine + ML model, given a risk band, and surfaced as alerts for analyst review. Every action is audited. XGBoost model achieves **PR-AUC 0.88** on 284,807 real UCI transactions.
+It demonstrates an end-to-end fraud detection workflow: transaction ingestion, rule-based and machine learning risk scoring, alert generation, analyst review, and audit logging.
+
+The project uses the UCI Credit Card Fraud dataset for research evaluation, with XGBoost achieving a **PR-AUC of 0.8812**.
+
+> A portfolio project demonstrating backend engineering, machine learning, financial fraud detection, and deployable software architecture.
 
 ---
 
-## What it does
-Transaction posted -> API validates -> idempotency check -> persist
--> feature engineering -> rule engine + ML model
--> risk score (0-100) -> alert if medium/high
--> analyst reviews -> disposition -> audit trail
+## Table of Contents
 
-**One-line pitch:** a small but credible version of the fraud detection tech used by banks - with honest ML metrics, real alert workflow, and green CI.
+- [Features](#features)
+- [How It Works](#how-it-works)
+- [Architecture](#architecture)
+- [Technology Stack](#technology-stack)
+- [Quick Start](#quick-start)
+- [Demo: Submit a Transaction](#demo-submit-a-transaction)
+- [Machine Learning](#machine-learning)
+- [API Reference](#api-reference)
+- [User Roles](#user-roles)
+- [Database Schema](#database-schema)
+- [Testing](#testing)
+- [Linting and Formatting](#linting-and-formatting)
+- [CI/CD](#cicd)
+- [Repository Structure](#repository-structure)
+- [Development](#development)
+- [Known Limitations](#known-limitations)
+- [What This Project Is Not](#what-this-project-is-not)
+- [Author](#author)
+- [License](#license)
+- [Acknowledgments](#acknowledgments)
+
+---
+
+## Features
+
+### Transaction Processing
+- REST API for transaction ingestion.
+- Request validation using Pydantic.
+- Idempotent transaction submission.
+- PostgreSQL persistence.
+- Transaction feature engineering.
+
+### Fraud Detection
+- Hybrid rule-based and machine learning scoring.
+- Configurable fraud rules.
+- Risk scores ranging from 0 to 100.
+- Risk classification into risk bands.
+- Fraud probability estimation.
+- Model version tracking.
+
+### Alert Management
+- Automatic alert generation for medium- and high-risk transactions.
+- Alert listing and detailed inspection.
+- Alert status and severity updates.
+- Analyst reviews and investigation dispositions.
+- Audit trail for sensitive actions.
+
+### Security and Access Control
+- JWT authentication.
+- Role-based access control (RBAC).
+- Separate administrator, analyst, and auditor permissions.
+- Idempotency protection against duplicate transaction submissions.
+
+### Dashboard and Reporting
+- Dashboard KPIs and trends.
+- Transaction and alert inspection.
+- Filtered CSV report exports.
+- Audit log access.
+
+### Engineering and Deployment
+- Docker and Docker Compose.
+- PostgreSQL-backed tests.
+- Alembic database migrations.
+- GitHub Actions CI pipeline.
+- Ruff linting and formatting.
+- Pre-commit hooks.
+- OpenAPI documentation.
+
+---
+
+## How It Works
+
+The transaction processing workflow:
+
+1. A transaction is submitted to the API.
+2. The API validates the request and checks its idempotency key.
+3. The transaction is persisted.
+4. Features are generated for fraud detection.
+5. The rule engine and machine learning model evaluate the transaction.
+6. The risk scorer combines the model and rule scores.
+7. The prediction is stored.
+8. A medium- or high-risk transaction generates an alert.
+9. An analyst reviews the alert and records a disposition.
+10. Sensitive actions are recorded in the audit trail.
+
+**Risk scoring formula:**
+
+The scoring system combines machine learning and rule-based signals:
+
+- 70% machine learning score
+- 30% rule-based score
+
+The resulting risk score is normalized to a range of 0–100.
+
+---
+
+## Architecture
+
+```text
+Transaction Source
+       |
+       | POST /api/v1/transactions
+       v
++--------------------------------------+
+| FastAPI                              |
+| JWT Authentication + RBAC            |
+| Request Validation + Idempotency     |
++------------------+-------------------+
+                   |
+                   v
++--------------------------------------+
+| Transaction Service                  |
+| Atomic Database Transaction          |
++------------------+-------------------+
+                   |
+          +--------+--------+
+          |                 |
+          v                 v
++----------------+  +------------------+
+| Rule Engine    |  | ML Inference     |
+| 4 Fraud Rules  |  | XGBoost/Logistic |
++--------+-------+  +--------+---------+
+         |                   |
+         +---------+---------+
+                   |
+                   v
++--------------------------------------+
+| Risk Scorer                          |
+| 70% ML + 30% Rules                   |
+| Risk Score: 0–100                    |
++------------------+-------------------+
+                   |
+                   v
++--------------------------------------+
+| PostgreSQL                           |
+| - Transaction                        |
+| - Fraud Prediction                   |
+| - Alert (if medium or high risk)     |
+| - Audit Entry                        |
++------------------+-------------------+
+                   |
+                   v
++--------------------------------------+
+| React Dashboard                      |
+| Alert Review + Reports               |
++--------------------------------------+
+```
+
+### Application Services
+
+| Component | Technology | Purpose |
+|---|---|---|
+| API | FastAPI 0.115, Pydantic v2 | HTTP endpoints and validation |
+| Database | PostgreSQL 17 | Transactions, users, alerts, and audit records |
+| ORM and migrations | SQLAlchemy 2.0, Alembic | Database models and versioned schema |
+| Machine learning | scikit-learn, XGBoost, joblib | Feature processing and fraud inference |
+| Cache | Redis 7 | Optional transaction velocity counters |
+| Frontend | React, TypeScript, Vite | Fraud monitoring dashboard |
+
+---
+
+## Technology Stack
+
+### Backend
+- Python 3.12
+- FastAPI 0.115
+- Pydantic v2
+- SQLAlchemy 2.0
+- Alembic
+- PostgreSQL 17
+- Redis 7
+- scikit-learn 1.5
+- XGBoost 2.1
+- joblib
+- passlib
+- bcrypt
+- python-jose (JWT)
+
+### Frontend
+- React 18
+- TypeScript
+- Vite
+- Recharts
+- TailwindCSS
+
+### Infrastructure and Quality
+- Docker
+- Docker Compose
+- GitHub Actions
+- pytest
+- httpx
+- Ruff
+- pre-commit
 
 ---
 
 ## Quick Start
 
-**Prerequisites:** Docker Desktop, Python 3.12+
+### Prerequisites
+
+Install the following:
+
+- Docker Desktop
+- Python 3.12 or later
+
+### 1. Clone the repository
 
 ```bash
-# 1. Clone
 git clone https://github.com/allaingaye/FraudGuardAI.git
 cd FraudGuardAI
+```
 
-# 2. Configure
+### 2. Configure environment variables
+
+```bash
 cp .env.example .env
+```
 
-# 3. Start stack
+Update the environment variables in `.env` if necessary.
+
+### 3. Start the application
+
+```bash
 docker compose up -d
+```
 
-# 4. Wait for healthy (poll loop)
-until curl -s http://localhost:8001/health > /dev/null; do sleep 1; done
+### 4. Wait for the backend to become healthy
 
-# 5. Apply migrations + train bootstrap model + seed users
+```bash
+until curl -s http://localhost:8001/health > /dev/null; do
+    sleep 1
+done
+```
+
+### 5. Apply database migrations
+
+```bash
 docker compose exec backend alembic upgrade head
+```
+
+### 6. Train the bootstrap model
+
+```bash
 docker compose exec backend python -m app.ml.train_bootstrap
+```
+
+### 7. Seed demo users
+
+```bash
 docker compose exec backend python -m app.utils.seed
-Then open:
+```
 
-API docs: http://localhost:8001/docs
+### 8. Access the application
 
-Frontend: http://localhost:3001
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:3001 |
+| API documentation | http://localhost:8001/docs |
+| API health | http://localhost:8001/health |
 
-Health: http://localhost:8001/health
+### Demo Accounts
 
-Test login:
+| Email | Password | Role |
+|---|---|---|
+| admin@fraudguard.example.com | AdminPass123! | Admin |
+| analyst@fraudguard.example.com | AnalystPass123! | Analyst |
+| auditor@fraudguard.example.com | AuditorPass123! | Auditor |
+
+**Important:** These are development demo credentials. Do not use them in a production deployment.
+
+### Login Example
+
+```bash
 curl -X POST http://localhost:8001/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@fraudguard.example.com","password":"AdminPass123!"}'
-  Seed users:
+  -d '{
+    "email": "admin@fraudguard.example.com",
+    "password": "AdminPass123!"
+  }'
+```
 
-Email	Password	Role
-admin@fraudguard.example.com	AdminPass123!	Admin (full access)
-analyst@fraudguard.example.com	AnalystPass123!	Analyst (review alerts)
-auditor@fraudguard.example.com	AuditorPass123!	Auditor (read-only)
+---
 
-Demo - submit a transaction
-# Login
+## Demo: Submit a Transaction
+
+The following example submits a suspicious transaction and demonstrates the fraud detection workflow.
+
+### 1. Authenticate
+
+```bash
 TOKEN=$(curl -s -X POST http://localhost:8001/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@fraudguard.example.com","password":"AdminPass123!"}' \
-  | jq -r .access_token)
+  -d '{
+    "email": "admin@fraudguard.example.com",
+    "password": "AdminPass123!"
+  }' | jq -r .access_token)
+```
 
-# Submit a suspicious transaction
+### 2. Submit a transaction
+
+```bash
 curl -X POST http://localhost:8001/api/v1/transactions \
   -H "Authorization: Bearer $TOKEN" \
   -H "Idempotency-Key: demo-$(date +%s)" \
@@ -86,373 +332,505 @@ curl -X POST http://localhost:8001/api/v1/transactions \
     "currency": "USD",
     "transaction_type": "cash_withdrawal",
     "occurred_at": "2026-11-08T02:00:00Z",
-    "context": {"country": "US", "device_reference": "DEV-NEW"}
+    "context": {
+      "country": "US",
+      "device_reference": "DEV-NEW"
+    }
   }'
+```
 
-  Expected response:
-  {
+### 3. Expected response
+
+The following is an illustrative response from the documented demo scenario:
+
+```json
+{
   "transaction_id": "...",
   "risk_band": "high",
   "risk_score": 94.5,
   "fraud_probability": 0.98,
   "rule_hits": [
-    {"reason_code": "UNUSUAL_AMOUNT", "risk_points": 30},
-    {"reason_code": "NIGHT_TRANSACTION", "risk_points": 10},
-    {"reason_code": "NEW_DEVICE", "risk_points": 20}
+    {
+      "reason_code": "UNUSUAL_AMOUNT",
+      "risk_points": 30
+    },
+    {
+      "reason_code": "NIGHT_TRANSACTION",
+      "risk_points": 10
+    },
+    {
+      "reason_code": "NEW_DEVICE",
+      "risk_points": 20
+    }
   ],
   "alert_id": "...",
   "alert_severity": "high",
   "model_version": "fraud-model-bootstrap-1.0",
   "replayed": false
 }
-An alert was created. Inspect it:
+```
 
-# List alerts
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8001/api/v1/alerts
+The transaction is scored, and an alert is created for analyst review.
 
-# Get detail
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8001/api/v1/alerts/<alert_id>
+### 4. Inspect the alert
 
-# Review it (analyst only)
+List alerts:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8001/api/v1/alerts
+```
+
+Retrieve alert details:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  http://localhost:8001/api/v1/alerts/<alert_id>
+```
+
+### 5. Review the alert
+
+Authenticate as an analyst:
+
+```bash
 ANALYST_TOKEN=$(curl -s -X POST http://localhost:8001/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"analyst@fraudguard.example.com","password":"AnalystPass123!"}' \
-  | jq -r .access_token)
+  -d '{
+    "email": "analyst@fraudguard.example.com",
+    "password": "AnalystPass123!"
+  }' | jq -r .access_token)
+```
 
+Submit an analyst review:
+
+```bash
 curl -X POST http://localhost:8001/api/v1/alerts/<alert_id>/reviews \
   -H "Authorization: Bearer $ANALYST_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"disposition": "confirmed_fraud", "notes": "Customer confirmed unauthorized"}'
+  -d '{
+    "disposition": "confirmed_fraud",
+    "notes": "Customer confirmed unauthorized"
+  }'
+```
 
-Machine Learning
-Trained on the UCI Credit Card Fraud dataset
-(284,807 real transactions, 0.172% fraud rate).
+---
 
-Model	PR-AUC
-LogisticRegression	0.7237
-RandomForest	0.8523
-XGBoost (best)	0.8812
-See docs/model_evaluation.md for full metrics, confusion matrix, and threshold tuning rationale.
+## Machine Learning
 
-Why PR-AUC, not accuracy: a model predicting "never fraud" gets 99.83% accuracy and detects zero fraud. PR-AUC captures the precision/recall trade-off honestly for imbalanced data.
+### Dataset
 
-Two models, honestly separated:
+The research model uses the UCI Credit Card Fraud dataset.
 
-fraud-model-bootstrap-1.0 -> live scoring (8 semantic features available at API time)
+| Property | Value |
+|---|---|
+| Transactions | 284,807 |
+| Fraud rate | 0.172% |
+| Dataset source | UCI Credit Card Fraud |
+| Research features | 33 UCI features, including 28 PCA features |
 
-fraud-model-uci-research-1.0 -> research benchmark (33 UCI PCA features, not usable live without a feature store)
+### Model Evaluation
 
-Reproduce the research model:
-# Download 144MB dataset from Kaggle (one-time)
-kaggle datasets download -d mlg-ulb/creditcardfraud -p backend/data/ --unzip
+| Model | PR-AUC |
+|---|---:|
+| Logistic Regression | 0.7237 |
+| Random Forest | 0.8523 |
+| XGBoost | 0.8812 |
 
-# Train (2-4 minutes)
+XGBoost achieved the best PR-AUC among the evaluated models.
+
+See [`docs/model_evaluation.md`](docs/model_evaluation.md) for the full metrics, confusion matrix, and threshold-tuning rationale.
+
+### Why PR-AUC?
+
+Fraud detection is an imbalanced classification problem.
+
+A model that predicts every transaction as legitimate would achieve approximately 99.83% accuracy while detecting no fraud.
+
+PR-AUC provides a more informative evaluation of the precision-recall trade-off for this dataset.
+
+### Live Model vs. Research Model
+
+The project separates two models to avoid misleading performance claims.
+
+| Model | Purpose | Features |
+|---|---|---|
+| `fraud-model-bootstrap-1.0` | Live transaction scoring | 8 semantic features available at API time |
+| `fraud-model-uci-research-1.0` | Research benchmark | 33 UCI PCA features |
+
+The research model requires features that are not currently available in live transaction requests. Its benchmark performance should not be interpreted as the performance of the live scoring pipeline.
+
+The live bootstrap model is trained on synthetic data. Production deployment would require retraining using real transaction history and labeled fraud outcomes.
+
+### Reproduce the Research Model
+
+Download the dataset from Kaggle:
+
+```bash
+kaggle datasets download \
+  -d mlg-ulb/creditcardfraud \
+  -p backend/data/ \
+  --unzip
+```
+
+Train the model:
+
+```bash
 docker compose exec backend python -m app.ml.train_uci
+```
 
-+-----------------+
-|  Transaction    |
-|  Source (API)   |
-+--------+--------+
-         | POST /api/v1/transactions
-         v
-+-------------------------------------------------+
-|  FastAPI  (JWT + RBAC + idempotency)            |
-+--------------------+----------------------------+
-                     |
-                     v
-     +-------------------------------+
-     |  Transaction Service          |
-     |  (one atomic DB transaction)  |
-     +---+-----------------------+---+
-         |                       |
-         v                       v
-  +------------+         +--------------+
-  | Rule       |         | ML Inference |
-  | Engine     |         | (XGBoost/    |
-  | (4 rules)  |         |  Logistic)   |
-  +-----+------+         +------+-------+
-        |                       |
-        +----------+------------+
-                   v
-          +------------------+
-          | Risk Scorer      |
-          | 70% ML + 30% rule|
-          | -> 0-100 score   |
-          +--------+---------+
-                   v
-          +------------------+
-          | Persist          |
-          | - transaction    |
-          | - prediction     |
-          | - alert (if med+)|
-          | - audit entry    |
-          +------------------+
+The training process takes approximately 2–4 minutes, and the dataset download is approximately 144 MB.
 
-Services:
+---
 
-Component	Technology	Purpose
-API	FastAPI 0.115 + Pydantic v2	HTTP + validation + OpenAPI
-Database	PostgreSQL 17	Transactions, users, alerts, audit
-ORM/Migrations	SQLAlchemy 2.0 + Alembic	Versioned schema
-ML	scikit-learn + XGBoost + joblib	Features + classifier
-Cache	Redis 7	Optional (velocity counters)
-Frontend	React + TypeScript + Vite	Dashboard
-API Reference
-All endpoints under /api/v1. Full OpenAPI at /docs.
+## API Reference
 
-Method	Path	Auth	Purpose
-POST	/auth/login	Public	JWT issuance
-GET	/auth/me	Any	Current user
-POST	/transactions	Admin/Analyst	Ingest + score (idempotent)
-GET	/transactions	Any	Paginated list
-GET	/alerts	Any	Paginated list (filter by status/severity)
-GET	/alerts/{id}	Any	Full detail + reviews
-PATCH	/alerts/{id}	Admin/Analyst	Update status/severity/assignee
-POST	/alerts/{id}/reviews	Analyst	Submit disposition + notes
-GET	/dashboard/summary	Any	KPIs + trends + value metrics
-GET	/reports/transactions.csv	Any	Filtered CSV export
-GET	/health	Public	Liveness + model version
-Idempotency: POST /transactions requires Idempotency-Key header (8-128 chars). Replays return the original response with replayed: true. Same key + different payload = 409 Conflict.
+All API endpoints are available under:
 
-Roles
-Role	Can do	Cannot do
-Admin	Configure rules, manage users, view metrics, inspect audit, update alerts	Submit reviews (analyst-only)
-Analyst	View alerts, submit reviews, update alerts	Manage users
-Auditor	Read transactions, alerts, audit logs, reports	Modify anything
-All state changes write to audit_logs with actor_user_id, action, before_json, after_json, reason.
+```text
+/api/v1
+```
 
-Testing
-# Full suite
+Interactive OpenAPI documentation:
+
+http://localhost:8001/docs
+
+### Authentication
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/auth/login` | Public | Authenticate and issue JWT |
+| GET | `/auth/me` | Any authenticated user | Retrieve current user |
+
+### Transactions
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/transactions` | Admin, Analyst | Ingest and score a transaction |
+| GET | `/transactions` | Any authenticated user | Paginated transaction list |
+
+### Alerts
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/alerts` | Any authenticated user | List alerts with filtering |
+| GET | `/alerts/{id}` | Any authenticated user | Retrieve alert details and reviews |
+| PATCH | `/alerts/{id}` | Admin, Analyst | Update alert status, severity, or assignee |
+| POST | `/alerts/{id}/reviews` | Analyst | Submit disposition and notes |
+
+### Dashboard and Reports
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/dashboard/summary` | Any authenticated user | KPIs, trends, and value metrics |
+| GET | `/reports/transactions.csv` | Any authenticated user | Export filtered transactions |
+
+### Health
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/health` | Public | Liveness and model version |
+
+### Idempotency
+
+Transaction submission requires an `Idempotency-Key` header between 8 and 128 characters.
+
+- Repeated requests with the same key return the original response with `replayed: true`.
+- Reusing the same key with a different payload returns `409 Conflict`.
+
+This prevents duplicate transaction processing when clients retry requests.
+
+---
+
+## User Roles
+
+The application implements role-based access control.
+
+| Role | Permissions | Restrictions |
+|---|---|---|
+| Admin | Configure rules, manage users, view metrics, inspect audit logs, update alerts | Cannot submit analyst reviews |
+| Analyst | View alerts, submit reviews, update alerts | Cannot manage users |
+| Auditor | Read transactions, alerts, audit logs, and reports | Cannot modify records |
+
+All sensitive state changes are recorded in `audit_logs`, including:
+
+- `actor_user_id`
+- `action`
+- `before_json`
+- `after_json`
+- `reason`
+
+---
+
+## Database Schema
+
+| Table | Purpose |
+|---|---|
+| `users` | Authentication and role management |
+| `customers` | External customer references without PII |
+| `transactions` | Ingested transactions and unique idempotency keys |
+| `fraud_predictions` | Model outputs, model versions, and feature schema versions |
+| `fraud_rules` | Configurable fraud detection rules |
+| `fraud_alerts` | Investigation queue and alert state |
+| `analyst_reviews` | Fraud dispositions and review notes |
+| `audit_logs` | Append-only record of sensitive actions |
+| `model_versions` | Model registry with checksums and metrics |
+
+---
+
+## Testing
+
+The project includes 60 tests with 87% code coverage.
+
+Tests run against a real PostgreSQL service container in CI.
+
+### Run the Full Test Suite
+
+```bash
 docker compose exec backend pytest tests/ -v
+```
 
-# With coverage
-docker compose exec backend pytest tests/ --cov=app --cov-report=term-missing
+### Run Tests with Coverage
 
-# Specific areas
+```bash
+docker compose exec backend pytest tests/ \
+  --cov=app \
+  --cov-report=term-missing
+```
+
+### Run Specific Test Modules
+
+```bash
 docker compose exec backend pytest tests/test_auth.py -v
+
 docker compose exec backend pytest tests/test_fraud_logic.py -v
+
 docker compose exec backend pytest tests/test_transactions.py -v
+
 docker compose exec backend pytest tests/test_alerts.py -v
+
 docker compose exec backend pytest tests/test_dashboard.py -v
+
 docker compose exec backend pytest tests/test_ml_uci.py -v
-60 tests, 87% coverage. Tests run against a real Postgres service container in CI.
+```
 
-Linting & formatting
-# Check
+---
+
+## Linting and Formatting
+
+The project uses Ruff for linting and formatting.
+
+### Check Code Quality
+
+```bash
 docker compose exec backend ruff check app tests
+
 docker compose exec backend ruff format --check app tests
+```
 
-# Auto-fix
+### Automatically Fix Issues
+
+```bash
 docker compose exec backend ruff check --fix app tests
+
 docker compose exec backend ruff format app tests
-Pre-commit hooks (.pre-commit-config.yaml) run on every commit:
+```
 
-trailing whitespace removal
+### Pre-commit Hooks
 
-end-of-file newline
+The repository includes `.pre-commit-config.yaml`.
 
-YAML/TOML/JSON validation
+Hooks check:
 
-private key detection
+- Trailing whitespace.
+- End-of-file newlines.
+- YAML, TOML, and JSON validity.
+- Private key detection.
+- Ruff linting and formatting.
 
-ruff lint + format
+Install the hooks:
 
-Install:
-
+```bash
 pip install pre-commit
 pre-commit install
+```
 
-CI/CD
-Every push to main runs 3 jobs on GitHub Actions:
+---
 
-Lint (ruff) - style + import checks
+## CI/CD
 
-Test (pytest + Postgres) - 60 tests against real Postgres service container
+Every push to `main` runs three GitHub Actions jobs.
 
-Docker build - verifies backend + frontend images build from clean state
+| Job | Purpose |
+|---|---|
+| Lint | Ruff style and import checks |
+| Test | pytest against a PostgreSQL service container |
+| Docker Build | Verify backend and frontend images build from a clean state |
 
-Coverage gate: 80% minimum (currently 87%).
+The CI pipeline enforces a minimum coverage threshold of 80%.
 
-Badge at top of README updates automatically.
+Current documented coverage: **87%**.
 
+The CI badge at the top of this README updates automatically.
 
-Repository Structure
+---
+
+## Repository Structure
+
+```text
 FraudGuardAI/
-+-- .github/workflows/ci.yml          CI pipeline
-+-- .pre-commit-config.yaml           Local hooks
-+-- .gitignore
-+-- .env.example                      Template (no secrets)
-+-- docker-compose.yml
-+-- README.md
-+-- docs/
-|   +-- model_evaluation.md           Full ML metrics
-+-- backend/
-|   +-- Dockerfile
-|   +-- alembic/                      Migrations
-|   +-- app/
-|   |   +-- main.py                   FastAPI app + lifespan
-|   |   +-- core/                     config.py, security.py
-|   |   +-- db/                       session.py, base.py
-|   |   +-- models/                   9 models
-|   |   +-- schemas/                  Pydantic v2
-|   |   +-- services/                 Business logic
-|   |   +-- ml/                       features, inference, training
-|   |   +-- api/
-|   |   |   +-- deps.py               JWT + RBAC dependencies
-|   |   |   +-- v1/                   auth, transactions, alerts, dashboard, reports
-|   |   +-- utils/seed.py             Demo users
-|   +-- tests/                        60 tests
-+-- frontend/                         React + TypeScript + Vite
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── .pre-commit-config.yaml
+├── .gitignore
+├── .env.example
+├── docker-compose.yml
+├── README.md
+├── docs/
+│   └── model_evaluation.md
+├── backend/
+│   ├── Dockerfile
+│   ├── alembic/
+│   │   └── versions/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── core/
+│   │   │   ├── config.py
+│   │   │   └── security.py
+│   │   ├── db/
+│   │   │   ├── session.py
+│   │   │   └── base.py
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   ├── ml/
+│   │   │   ├── features
+│   │   │   ├── inference
+│   │   │   └── training
+│   │   ├── api/
+│   │   │   ├── deps.py
+│   │   │   └── v1/
+│   │   │       ├── auth
+│   │   │       ├── transactions
+│   │   │       ├── alerts
+│   │   │       ├── dashboard
+│   │   │       └── reports
+│   │   └── utils/
+│   │       └── seed.py
+│   └── tests/
+└── frontend/
+    └── React + TypeScript + Vite
+```
 
+---
 
-Database Schema
-Table	Purpose
-users	Auth + roles (admin/analyst/auditor)
-customers	External customer reference (no PII)
-transactions	Ingested events with idempotency_key UNIQUE
-fraud_predictions	Every model output with model_version + feature_schema_version
-fraud_rules	Configurable rule definitions
-fraud_alerts	Investigation queue with status state machine
-analyst_reviews	Dispositions (confirmed_fraud / legitimate / unresolved)
-audit_logs	Append-only trail (all sensitive actions)
-model_versions	ML registry with checksum + metrics
-Development
-Add a migration:
+## Development
 
-# 1. Edit a model in backend/app/models/
-# 2. Generate migration
-docker compose exec backend alembic revision --autogenerate -m "add new field"
-# 3. Review the generated file in backend/alembic/versions/
-# 4. Apply
+### Add a Database Migration
+
+1. Edit the relevant model in `backend/app/models/`.
+2. Generate a migration:
+
+```bash
+docker compose exec backend \
+  alembic revision --autogenerate -m "add new field"
+```
+
+3. Review the generated file in `backend/alembic/versions/`.
+4. Apply the migration:
+
+```bash
 docker compose exec backend alembic upgrade head
+```
 
-Retrain the live model:
+### Retrain the Live Model
+
+```bash
 docker compose exec backend python -m app.ml.train_bootstrap
+```
 
-Reset DB (destroys all data):
+### Reset the Database
 
+**Warning:** This destroys all database data.
+
+```bash
 docker compose down -v
 docker compose up -d
+
 docker compose exec backend alembic upgrade head
+
 docker compose exec backend python -m app.ml.train_bootstrap
+
 docker compose exec backend python -m app.utils.seed
+```
 
+---
 
-Known limitations
-Synthetic live model - bootstrap model trained on synthetic data. Production would retrain on real transaction history once labeled fraud exists.
+## Known Limitations
 
-UCI research model is separate - requires V1-V28 PCA features that live transactions don't have. See docs/model_evaluation.md.
+### Synthetic Live Model
 
-No real payment integration - prototype, not a production payment gateway.
+The bootstrap model is trained on synthetic data.
 
-Single-instance ML - model loaded in-memory per process. Production would use a feature server (Feast, Tecton).
+A production system would need to retrain using real transaction history and labeled fraud outcomes.
 
-No real-time streaming - HTTP ingestion. Production would use Kafka for high-throughput streams.
+### Separate Research Model
 
-What this is NOT
-Not a real payment processor (no money moves)
+The UCI research model requires V1–V28 PCA features that are not currently available in live transactions.
 
-Not a regulated financial service (no compliance certifications)
+See [`docs/model_evaluation.md`](docs/model_evaluation.md) for the research evaluation.
 
-Not a production bank system (no PII, no real customer data)
+### No Real Payment Integration
 
-Not a guarantee that fraud will be detected (ML is a signal, not proof)
+FraudGuard AI is a prototype. It does not connect to a real payment gateway.
 
-FraudGuard AI is a decision-support prototype demonstrating software engineering, ML, fintech domain awareness, and deployability. It is not a substitute for approved banking policies and payment infrastructure.
+### Single-instance ML Inference
 
-Tech stack
-Backend:
+The model is loaded into memory for each process.
 
-Python 3.12
+A production deployment could use a dedicated feature server such as Feast or Tecton.
 
-FastAPI 0.115 + Pydantic v2
+### No Real-time Streaming
 
-SQLAlchemy 2.0 + Alembic
+Transactions are ingested over HTTP.
 
-PostgreSQL 17
+A production system handling high-throughput streams could use Kafka.
 
-Redis 7
+---
 
-scikit-learn 1.5 + XGBoost 2.1
+## What This Project Is Not
 
-passlib + bcrypt + python-jose (JWT)
+FraudGuard AI is:
 
-pytest + httpx + ruff
+- Not a real payment processor. No money moves through the application.
+- Not a regulated financial service. It has no compliance certifications.
+- Not a production banking system. It uses no real customer data or PII.
+- Not a guarantee that fraud will be detected. Machine learning predictions are signals, not proof.
 
-Frontend:
+It is a decision-support prototype demonstrating software engineering, machine learning, fintech domain awareness, and deployability.
 
-React 18 + TypeScript
+It is not a substitute for approved banking policies and payment infrastructure.
 
-Vite
+---
 
-Recharts (dashboard)
+## Author
 
-TailwindCSS (styling)
+**Lucien Allangaye**
 
-Infrastructure:
+[GitHub](https://github.com/allaingaye)
 
-Docker + Docker Compose
+Built as a portfolio project demonstrating end-to-end fraud detection engineering, including API design, machine learning pipelines, imbalanced classification, alert workflows, audit trails, and CI/CD.
 
-GitHub Actions (CI)
+---
 
-pre-commit hooks
+## License
 
-Author
-Lucien Allangaye - GitHub
+MIT License — free to use, learn from, and fork.
 
-Built as a portfolio project demonstrating end-to-end fraud detection engineering: API design, ML pipeline, imbalanced classification, alert workflow, audit trail, and CI/CD.
+---
 
-License
-MIT - free to use, learn from, fork.
+## Acknowledgments
 
-Acknowledgments
-UCI Machine Learning Repository - Credit Card Fraud dataset
-
-Kaggle: mlg-ulb/creditcardfraud
-
-Dal Pozzolo et al. (2015) - Learned lessons in credit card fraud detection from a practitioner perspective
-'@
-[System.IO.File]::WriteAllText(
-p
-a
-t
-h
-,
-path,content, (New-Object System.Text.UTF8Encoding 
-f
-a
-l
-s
-e
-)
-)
-W
-r
-i
-t
-e
-−
-H
-o
-s
-t
-"
-R
-E
-A
-D
-M
-E
-.
-m
-d
-c
-r
-e
-a
-t
-e
-d
-:
-false))Write−Host"README.mdcreated:((Get-Item $path).Length) bytes" -ForegroundColor Green
-
+- [UCI Machine Learning Repository](https://archive.ics.uci.edu/) — Credit Card Fraud dataset
+- [Kaggle](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) — `mlg-ulb/creditcardfraud`
+- Dal Pozzolo et al. (2015) — *Learned lessons in credit card fraud detection from a practitioner perspective*
